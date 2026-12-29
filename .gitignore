@@ -1,0 +1,13 @@
+__pycache__/
+.pytest_cache/
+.venv/
+*.csv
+*.sqlite*
+*.db
+*.log
+*.dpapi
+.env*
+av1t0-*.json
+logs/
+imports/
+exports/

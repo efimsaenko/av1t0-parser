@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>av1t0 Parser</title>
+<link rel="stylesheet" href="popup.css">
+<h1>av1t0 Parser</h1>
+<p>Откройте выдачу или карточку. После прокрутки соберите ещё раз — дубли обновятся.</p>
+<button class="main" id="scan">Собрать с этой вкладки</button>
+<section>
+<strong id="count">В подборке 0</strong>
+<div class="row"><button id="json">JSON</button><button id="csv">CSV</button><button id="clear">Очистить</button></div>
+</section>
+<details><summary>Посуточная аренда</summary>
+<form id="rental">
+<div class="row"><label>Заезд<input id="start" type="date" required></label><label>Выезд<input id="end" type="date" required></label></div>
+<label>Взрослых<input id="guests" type="number" min="1" max="30" value="2" required></label>
+<button>Проверить даты без брони</button>
+</form>
+<p>Баня, залог и другие услуги могут оплачиваться отдельно. Сверьте правила и цену на странице.</p>
+<div id="review" hidden>
+<strong id="offer"></strong>
+<p>Заявка будет отправлена с вашего аккаунта. Проверьте условия отмены и доплаты.</p>
+<label><input type="checkbox" id="approve"> Я проверил условия и хочу отправить эту заявку</label>
+<button id="send" disabled>Отправить заявку</button>
+<button id="cancel">Отменить</button>
+</div>
+</details>
+<output id="result" aria-live="polite"></output>
+<button id="demo">Учебный пример без сайта</button>
+<script src="extract.js"></script><script src="popup.js"></script></html>
+

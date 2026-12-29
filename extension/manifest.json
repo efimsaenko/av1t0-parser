@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "av1t0 Parser",
+  "description": "Соберите объявления из открытой выдачи, выгрузите CSV или JSON и проверьте даты аренды.",
+  "version": "3.0.0",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": {"default_title": "av1t0 Parser", "default_popup": "popup.html"}
+}
