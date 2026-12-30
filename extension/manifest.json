@@ -1,8 +1,25 @@
 {
   "manifest_version": 3,
   "name": "av1t0 Parser",
-  "description": "Соберите объявления из открытой выдачи, выгрузите CSV или JSON и проверьте даты аренды.",
-  "version": "3.0.0",
-  "permissions": ["activeTab", "scripting", "storage"],
-  "action": {"default_title": "av1t0 Parser", "default_popup": "popup.html"}
+  "description": "Поиск и сравнение объявлений через Codex на Windows. Ручная подборка, JSON, CSV и проверка дат аренды.",
+  "version": "4.0.0",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "nativeMessaging",
+    "alarms"
+  ],
+  "action": {
+    "default_title": "av1t0 Parser",
+    "default_popup": "popup.html"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvXeZ582OXPmpEIKf8NlHPf57h+ApA6eZG8yAwuwx6nNDJ5ECmI65/dWSbWQZTSS8zsxVi0GrCWg6L2CC/qcxVCsll0xtYjlrm4mvtj1jM4kyJyhnSa5Bs5trS87zzswxDBO8dIkFHB3g+k8yiLSAsDwBZDrZHvsWNoD2/3JrSYMBjy5neDecIxpyxAjUUs3c9i6/7dPrAT7J4n52/fvhznI3Sy1UC9PmwxnZIZF4Rq2Lyuaewh+BU4wAGT5y8OpB6Q63eO2eJIDJRtmeC7uMpwrZayfwD1yfasCvxb4obvWmKW06SYqqML+QtyKoLgi8+AxO8hhbBNcDFmaw3Guk3QIDAQAB",
+  "minimum_chrome_version": "130",
+  "host_permissions": [
+    "https://www.avito.ru/*"
+  ],
+  "background": {
+    "service_worker": "assistant.js"
+  }
 }

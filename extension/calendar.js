@@ -161,7 +161,7 @@ async function checkDates(job) {
       return buttons.length===1 ? buttons[0] : null;
     };
     const button=target();
-    if(button && Number.isSafeInteger(total) && total>0){
+    if(!job.readOnly && button && Number.isSafeInteger(total) && total>0){
       const fingerprint=text(box());
       const expires=Date.now()+60000;
       let used=false;

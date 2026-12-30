@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><title>av1t0 Parser</title>
 <link rel="stylesheet" href="popup.css">
-<h1>av1t0 Parser</h1>
-<p>Откройте выдачу или карточку. После прокрутки соберите ещё раз — дубли обновятся.</p>
+<h1>av1t0 Parser</h1><p id="connection" role="status">Проверяю связь с Codex…</p>
+<p>Для поиска напишите в Codex, что найти и где. Кнопки ниже — для ручного сбора.</p>
 <button class="main" id="scan">Собрать с этой вкладки</button>
 <section>
 <strong id="count">В подборке 0</strong>
@@ -26,4 +26,3 @@
 <output id="result" aria-live="polite"></output>
 <button id="demo">Учебный пример без сайта</button>
 <script src="extract.js"></script><script src="popup.js"></script></html>
-

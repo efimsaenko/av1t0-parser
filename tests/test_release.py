@@ -12,8 +12,8 @@ def test_release(tmp_path):
     copy = tmp_path / "extension"
     shutil.copytree(EXT, copy)
     manifest = json.loads((copy/"manifest.json").read_text(encoding="utf8"))
-    assert set(manifest["permissions"]) == {"activeTab","scripting","storage"}
-    assert "host_permissions" not in manifest
+    assert set(manifest["permissions"]) == {"activeTab","scripting","storage","nativeMessaging","alarms"}
+    assert manifest["host_permissions"] == ["https://www.avito.ru/*"]
     # Discover the random extension ID only in this isolated test build.
     manifest["background"] = {"service_worker":"test.js"}
     (copy/"test.js").write_text("chrome.runtime.onInstalled.addListener(()=>{});")

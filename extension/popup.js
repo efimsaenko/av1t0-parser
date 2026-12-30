@@ -170,3 +170,12 @@ el('send').onclick=e=>{
   });
 };
 refresh();
+
+function updateConnection(online) {
+  el('connection').textContent=online?'Связь с локальным помощником есть · '+online:'Помощник не подключён. Запустите install.bat и обновите расширение. Ручной сбор доступен.';
+}
+chrome.storage.session.get('online').then(s=>updateConnection(s.online));
+chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area==='session' && changes.online) updateConnection(changes.online.newValue);
+});
+chrome.runtime.sendMessage({type:'connect'}).catch(()=>{});
