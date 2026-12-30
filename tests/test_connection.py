@@ -77,6 +77,12 @@ def test_connection(tmp_path,request):
                 page.wait_for_function("document.readyState==='complete'")
                 assert len(ctx.pages)==before
                 return json.loads(result["content"][0]["text"])
+            status=call("avito_status",demo=True)
+            assert status["chrome"]=="online" and status["extension"]==m["version"]
+            assert sum(item["price"] for item in status["rows"])==5400
+            assert not call("avito_status").get("rows")
+            sw.evaluate("channel.disconnect(); channel=undefined; connect()")
+            expect(page.locator("#connection")).to_contain_text("есть",timeout=8000)
             assert call("avito_status")["chrome"]=="online"
             result = call("avito_search",city="Москва",query="лампа",max_price=1200)
             assert result.get("rows") and len(result["rows"])==1,result
@@ -85,6 +91,7 @@ def test_connection(tmp_path,request):
             assert quote.get("total")==15000 and "canSend" not in quote,quote
             assert "error" in call("avito_item",id="987654")
             assert call("avito_search",city="moskva",query="blocked")["error"]=="ACCESS_STOP"
+            assert call("avito_status")["remainingPauseSeconds"]>0
         finally:
             ctx.close()
             server.shutdown()

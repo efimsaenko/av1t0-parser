@@ -83,6 +83,16 @@ async function scanPage(args, search) {
 }
 
 async function run({name,args}) {
+  if(name==='avito_status') {
+    const {blockedUntil} = await chrome.storage.session.get('blockedUntil');
+    const status = {chrome:'online',extension:chrome.runtime.getManifest().version,
+      remainingPauseSeconds:Math.max(0,Math.ceil(((blockedUntil||0)-Date.now())/1000))};
+    if(args.demo) {
+      status.notice='Учебные данные. Это не результаты поиска. Сайты не открывались.';
+      status.rows=[{source:'demo',title:'Лампа',price:1100},{source:'demo',title:'Стол',price:4300}];
+    }
+    return status;
+  }
   const search = name==='avito_search';
   const dates = name==='avito_dates';
   const state = await chrome.storage.session.get(['links','blockedUntil']);
@@ -102,6 +112,7 @@ async function run({name,args}) {
   }
   const tab = await chrome.tabs.create({url,active:false});
   let keep = false;
+  let ownedUrl = url;
   const onActive = info => { if(info.tabId===tab.id) keep=true; };
   chrome.tabs.onActivated.addListener(onActive);
   try {
@@ -114,10 +125,11 @@ async function run({name,args}) {
     }
     if(!page?.url || page.status!=='complete') throw Error('Страница не загрузилась вовремя.');
     const actual = new URL(page.url);
-    if(actual.origin!==origin || (search ? actual.pathname.replace(/\/$/,'')!=='/'+args.city ||
+    if(actual.origin!==origin || (search ? actual.pathname.split("/")[1]!==args.city ||
         actual.searchParams.get('q')!==args.query : !listing(page.url,args.id))) {
       throw Error('ACCESS_STOP');
     }
+    ownedUrl=page.url;
     let documentId;
     const inject = async options => {
       const target = {tabId:tab.id};
@@ -153,7 +165,7 @@ async function run({name,args}) {
   } finally {
     chrome.tabs.onActivated.removeListener(onActive);
     const page=await chrome.tabs.get(tab.id).catch(()=>null);
-    if(page && !page.active && !keep && (!page.url || page.url===url || (page.url?.startsWith(origin+"/") && page.url.split("?")[0]===url.split("?")[0])))
+    if(page && !page.active && !keep && (!page.url || page.url===ownedUrl))
       await chrome.tabs.remove(tab.id).catch(()=>{});
   }
 }
