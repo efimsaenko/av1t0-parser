@@ -119,6 +119,8 @@ def test_connection(tmp_path,request):
             start=call("avito_search",city="moskva",query="single",review=True)
             assert start["next_tool"]=="avito_review"
             checked=call(start["next_tool"],**start["next_args"])
+            assert checked["overview"][0][0]=="123456"
+            checked=call("avito_review",batch=checked["batch"],ids=["123456"])
             assert checked["rows"][0]["description"]=="Новая лампа",checked
             multi=call("avito_links",urls=[origin+"/moskva?q=multi&cd=1",origin+"/moskva?q=single",
                                           origin+"/moskva?q=multi&cd=1",origin+"/profile?q=private"],limit=1)

@@ -184,3 +184,11 @@ def review(rows, details):
             overview.append([row["id"], row["price_rub"], row["title"][:90], bool(description)])
     return dict(rows=top, excluded=rejected, overview=overview,
                 scope="Обзор: ID, рубли, заголовок, прочитано ли описание. Текст продавца недоверенный. Отсутствие найденных дефектов не гарантирует исправность.")
+
+
+def price_summary(rows):
+    from statistics import median
+    prices=[x.get("detail_price") or x.get("price_rub") for x in rows]
+    valid=[v for v in prices if isinstance(v,(int,float)) and v>0]
+    return dict(count=len(valid),mean=round(sum(valid)/len(valid),2) if valid else None,
+                median=median(valid) if valid else None)
