@@ -17,8 +17,8 @@ def test_protocol():
     reply = subprocess.check_output([sys.executable, "-I", str(Path(bridge.__file__))],
                                     input=b"".join(json.dumps(r).encode()+b"\n" for r in requests))
     init, listing, error = [json.loads(row)["result"] for row in reply.splitlines()]
-    assert init["serverInfo"]["version"] == "4.1.1"
-    assert {t["name"] for t in listing["tools"]} == {"avito_details","avito_links","avito_results","avito_history","avito_status","avito_search","avito_dates","avito_item"}
+    assert init["serverInfo"]["version"] == "4.1.2"
+    assert {t["name"] for t in listing["tools"]} == {"avito_review","avito_details","avito_links","avito_results","avito_history","avito_status","avito_search","avito_dates","avito_item"}
     assert error["isError"]
 
 

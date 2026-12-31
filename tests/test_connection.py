@@ -94,6 +94,8 @@ def test_connection(tmp_path,request):
             expect(page.locator("#connection")).to_contain_text("есть",timeout=8000)
             before = len(ctx.pages)
             def call(name, **args):
+                if name in ("avito_search","avito_links"):
+                    args.setdefault("review",False)
                 req = dict(jsonrpc="2.0",id=1,method="tools/call",params=dict(name=name,arguments=args))
                 out = subprocess.check_output([sys.executable,"-I",str(tmp_path/"bridge.py")],
                     input=json.dumps(req).encode()+b"\n",timeout=48)
@@ -114,6 +116,10 @@ def test_connection(tmp_path,request):
             quote=call("avito_dates",id="123456",start="2099-01-10",end="2099-01-11",guests=10)
             assert quote.get("total")==15000 and "canSend" not in quote,quote
             assert "error" in call("avito_item",id="987654")
+            start=call("avito_search",city="moskva",query="single",review=True)
+            assert start["next_tool"]=="avito_review"
+            checked=call(start["next_tool"],**start["next_args"])
+            assert checked["rows"][0]["description"]=="Новая лампа",checked
             multi=call("avito_links",urls=[origin+"/moskva?q=multi&cd=1",origin+"/moskva?q=single",
                                           origin+"/moskva?q=multi&cd=1",origin+"/profile?q=private"],limit=1)
             assert multi.get("total")==3 and multi["pages"]==4 and len(multi["rows"])==1,multi

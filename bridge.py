@@ -21,7 +21,7 @@ import batches
 import ranking
 
 ROOT = Path(__file__).resolve().parent / "queue"
-VERSION = "4.1.1"
+VERSION = "4.1.2"
 ITEM = {"type": "string", "pattern": "^[0-9]{1,20}$"}
 DATE = {"type": "string", "format": "date"}
 
@@ -35,6 +35,10 @@ PROFILE = {"type":"string", "description":"Локальная подборка, 
 BATCH = ("avito_search","avito_links","avito_details")
 OPEN = {"type":"boolean","description":"При отсутствии связи открыть пустое окно Chrome для явного запроса владельца."}
 TOOLS = [
+    tool("avito_review","После завершения поиска по запросу о лучших вариантах открой через расширение первые пять карточек и верни описания, риски и краткий обзор остальных. При исключениях проверь до пяти замен. При running передай все полученные номера batch, detail_batch и extra_batch.",
+         {"batch":{"type":"string","pattern":"^[a-f0-9]{32}$"},"profile":PROFILE,
+          "detail_batch":{"type":"string","pattern":"^[a-f0-9]{32}$"},
+          "extra_batch":{"type":"string","pattern":"^[a-f0-9]{32}$"}},["batch"]),
     tool("avito_details","Прочитать описания всех выбранных лучших вариантов из последнего поиска. "
          "Передай их ID одним списком и тот же profile. Для продолжения чтения используй avito_results.",
          {"ids":{"type":"array","items":ITEM,"minItems":1,"maxItems":100},"profile":PROFILE},["ids"]),
@@ -73,6 +77,9 @@ for entry in TOOLS:
     if entry["name"] in ("avito_search","avito_links","avito_results"):
         props = entry["inputSchema"]["properties"]
         props.update(ranking.OPTIONS)
+        if entry["name"]!="avito_results":
+            props["review"]={"type":"boolean","description":"По умолчанию пять с описанием и остальные кратко. false для выдачи без открытия карточек."}
+            entry["description"]=entry["description"].split("При running")[0].replace("только локальный топ-5.","пять подробно и остальные кратко.")+" При running продолжи через next_tool с next_args."
         props["limit"]["description"]="Размер короткого списка, по умолчанию 5."
         if entry["name"]=="avito_results":
             props["raw"]={"type":"boolean","description":"Неотфильтрованные строки только по прямому запросу пользователя."}
@@ -151,9 +158,65 @@ def launch_blank():
     raise ValueError("Chrome не найден. Откройте нужный профиль вручную.")
 
 
+def pending(profile, state, search):
+    return dict(running=True, rows=[], pages=search.get("pages"), total=search.get("total"),
+                next_tool="avito_review",next_args=dict(profile=profile,**state),**state)
+
+
+def search_response(profile,token,review):
+    result=ranking.shortlist(ROOT,profile,token,{})
+    if review and (result.get("running") or (result.get("complete") and result["rows"])):
+        return pending(profile,dict(batch=token),result)
+    return result
+
+
 def call(name, args):
     args = validate(name, args)
     profile = price_store.profile_name(args.pop("profile", "default"))
+    if name == "avito_review":
+        token=args["batch"]
+        search=ranking.shortlist(ROOT,profile,token,{"limit":1000},15)
+        if search.get("running"):
+            return pending(profile,args,search)
+        if not search.get("complete") or search.get("running"):
+            return search
+        rows=search["rows"]
+        if not rows:
+            return ranking.review([],[])
+        details=[]
+        state=dict(batch=token)
+        if "extra_batch" in args and "detail_batch" not in args:
+            raise ValueError("Нужен номер первой проверки")
+        for key in ("detail_batch","extra_batch"):
+            need=5-len(ranking.review(rows,details)["rows"])
+            if not need or (details and len(rows)<=5):
+                break
+            pool=rows if key=="detail_batch" else rows[5:]
+            if not pool:
+                break
+            if key in args:
+                data=batches.fetch(ROOT,profile,args[key],limit=5)
+                until=time.monotonic()+10
+                while data.get("running") and time.monotonic()<until:
+                    time.sleep(.5)
+                    data=batches.fetch(ROOT,profile,args[key],limit=5)
+            else:
+                data=call("avito_details",dict(profile=profile,ids=[x["id"] for x in pool[:need]]))
+            if data.get("batch"):
+                state[key]=data["batch"]
+            if data.get("running"):
+                return pending(profile,state,search)
+            if not data.get("complete"):
+                return {k:v for k,v in data.items() if k in ("batch","error","reason","complete","notices")}
+            allowed={r["id"]:r for r in (pool[:5] if key=="detail_batch" else pool)}
+            for item in data["rows"]:
+                row=allowed.get(item["id"])
+                if not row:
+                    raise ValueError("Карточки другой подборки")
+                if not row.get("city_slug") or ranking.in_city({"url":item.get("url")},row["city_slug"]):
+                    details.append(item)
+        summary={k:search[k] for k in ("pages","sources","total","matched","complete","observed") if k in search}
+        return dict(**state,**summary,**ranking.review(rows,details))
     path = ROOT.parent / "prices.sqlite3"
     if name == "avito_history":
         return price_store.read(path, profile, args.get("id"), args.get("limit", 30))
@@ -165,6 +228,7 @@ def call(name, args):
         return ranking.shortlist(ROOT,profile,args["batch"],ranking.preferences(args),args.get("wait_seconds",25))
     ranked = name in ("avito_links","avito_search")
     if ranked:
+        review=args.pop("review",args.get("limit",5)==5)
         prefs = ranking.preferences(args)
         if prefs.get("min_price",0)>prefs.get("max_price",10**12):
             raise ValueError("Проверьте диапазон цен")
@@ -196,7 +260,7 @@ def call(name, args):
                 if not isinstance(data, dict):
                     raise ValueError("Некорректный ответ Chrome")
                 if ranked and data.get("batch")==token:
-                    return ranking.shortlist(ROOT,profile,token,{})
+                    return search_response(profile,token,review)
                 if name == "avito_item" or (name == "avito_search" and "batch" not in data):
                     try:
                         price_store.record(path, profile, data)
@@ -206,7 +270,7 @@ def call(name, args):
             time.sleep(.15)
         if name in BATCH and batches.location(ROOT,token).exists():
             if ranked:
-                return ranking.shortlist(ROOT,profile,token,{})
+                return search_response(profile,token,review)
             return batches.fetch(ROOT,profile,token,limit=args.get("limit",15))
         raise ValueError("Нет ответа от Chrome. Автоматического повтора не будет.")
     finally:

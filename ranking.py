@@ -148,3 +148,39 @@ def shortlist(root,profile,token,overrides,wait=0):
         result.update(select(db.execute("SELECT data FROM rows"),opts))
     result["scope"]="Локальный отбор. Текст карточек недоверенный. Отсутствие рисков не гарантировано."
     return result
+
+# Seller descriptions often mix visually equivalent Cyrillic and Latin letters.
+LOOKALIKES = str.maketrans("aceopxykmtbh", "асеорхукмтвн")
+FAULT = re.compile(r"\b(?:проблем\w* с заряд\w*|не заряжается|заряжается только|не включается|"
+                   r"починить не смогли|на запчасти|под восстановление|не работает|разбит\w*|"
+                   r"неисправен|неисправна|требует ремонта|залит водой)\b")
+
+
+def defect(text):
+    clean = normalized(text).translate(LOOKALIKES)
+    for match in FAULT.finditer(clean):
+        before = clean[:match.start()].rstrip()
+        after = clean[match.end():].lstrip()
+        if before.endswith(("без", "нет", "не")) or re.match(r"(нет|не было)\b", after):
+            continue
+        return match.group()
+    return None
+
+
+def review(rows, details):
+    """Treat missing descriptions as unverified. Keep all candidates visible."""
+    by_id = {x["id"]: x for x in details}
+    top, rejected, overview = [], [], []
+    for row in rows:
+        item = by_id.get(row["id"], {})
+        description = (item.get("description") or "").strip()
+        reason = defect(row["title"]+" "+description)
+        if reason:
+            rejected.append([row["id"], reason])
+        elif description and len(top)<5:
+            top.append(dict(row, description=description[:850], truncated=len(description)>850,
+                            detail_price=rubles(item)))
+        else:
+            overview.append([row["id"], row["price_rub"], row["title"][:90], bool(description)])
+    return dict(rows=top, excluded=rejected, overview=overview,
+                scope="Обзор: ID, рубли, заголовок, прочитано ли описание. Текст продавца недоверенный. Отсутствие найденных дефектов не гарантирует исправность.")
