@@ -13,6 +13,7 @@ from price_store import rubles
 
 WORDS = {"type":"array", "items":{"type":"string","maxLength":80}, "maxItems":20}
 OPTIONS = {
+    "strict_city":{"type":"string","description":"Только город из ссылки объявления. Для Петербурга укажи sankt-peterburg, для Москвы moskva. Без области и подстановки региона поиска."},
     "required": dict(WORDS,description="Обязательные слова или фразы, каждое должно встретиться. Для 16/512 передай 16 и 512 отдельно."),
     "exclude": dict(WORDS,description="Исключить при совпадении любой фразы."),
     "sort": {"type":"string","enum":["best","price","rating"],"description":"best — соответствие, отсутствие явных рисков, цена, рейтинг."},
@@ -40,7 +41,35 @@ def preferences(args):
     return opts
 
 
+def city_slug(value):
+    aliases={"питер":"sankt-peterburg","спб":"sankt-peterburg","санкт-петербург":"sankt-peterburg",
+             "санкт петербург":"sankt-peterburg","москва":"moskva"}
+    key=value.strip().casefold()
+    slug=aliases.get(key,key)
+    if not re.fullmatch("[a-z][a-z0-9_-]{0,69}",slug) or slug=="rossiya":
+        raise ValueError("Укажите код города из адреса объявления")
+    return slug
+
+
+def in_city(row, slug):
+    try:
+        u=urlsplit(row.get("url") or "")
+    except ValueError:
+        return False
+    if u.scheme!="https" or u.netloc!="www.avito.ru" or not u.path.startswith("/"+slug+"/"):
+        return False
+    # The location label can be a metro station with walking time.
+    label=(row.get("city") or "").strip().casefold()
+    if not label or re.search(r",\s*(?:до |от )?\d+(?:[–-]\d+)?\s*мин\.?$",label):
+        return True
+    try:
+        return city_slug(label.split(",")[0])==slug
+    except ValueError:
+        return False
+
+
 def select(rows, opts):
+    slug=city_slug(opts["strict_city"]) if "strict_city" in opts else None
     required = [" "+normalized(v)+" " for v in opts.get("required",[])]
     excluded = [" "+normalized(v)+" " for v in opts.get("exclude",[])]
     queries = [set(normalized(q).split()) for q in opts.get("queries",[]) if normalized(q)]
@@ -51,6 +80,8 @@ def select(rows, opts):
         nonlocal matched
         for raw, in rows:
             row = json.loads(raw)
+            if slug and not in_city(row,slug):
+                continue
             title = normalized(row.get("title",""))
             text = " "+title+" "+normalized(" ".join(str(row.get(k) or "") for k in
                                                       ("specs","condition","description")))+" "
@@ -74,6 +105,8 @@ def select(rows, opts):
             elif order == "rating":
                 key = (-rating, cost)
             compact = {k:row[k] for k in ("id","url","city","condition","published","seller_rating") if row.get(k)}
+            if slug:
+                compact["city_slug"]=slug
             compact["title"]=str(row.get("title",""))[:160]
             compact["price_rub"]=price
             if price is None and row.get("price"):

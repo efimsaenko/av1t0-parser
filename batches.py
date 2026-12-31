@@ -45,6 +45,10 @@ def save(root, job, page=None, final=None):
                     alerts[item]=change
             meta["price_drops"]=sorted(alerts.values(),key=lambda entry:entry["delta"])[:10]
             meta.update(pages=page["pages"],observed=page["observed"])
+            if page.get("source"):
+                db.execute("CREATE TABLE IF NOT EXISTS membership(source INTEGER,id TEXT,PRIMARY KEY(source,id))")
+                db.executemany("INSERT OR IGNORE INTO membership VALUES(?,?)",
+                               [(page["source"],r["id"]) for r in page["rows"]])
             for row in page["rows"]:
                 item = row["id"]
                 if item in changes:

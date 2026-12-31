@@ -50,3 +50,21 @@ def test_filters_persist(saved):
 def test_bad_options(extra):
     with pytest.raises(ValueError):
         bridge.validate("avito_results",dict(batch="a"*32,**extra))
+
+
+def test_strict_city():
+    import ranking
+    base="https://www.avito.ru/"
+    rows=[(json.dumps(dict(id=str(i),title="Air",price=100+i,city=city,url=url)),)
+          for i,(city,url) in enumerate([
+              ("Москва",base+"moskva/noutbuki/test_1"),
+              ("СПб",base+"murino/noutbuki/test_2"),
+              ("СПб",None),
+              ("Москва",base+"sankt-peterburg/noutbuki/test_4"),
+              ("Маяковская, до 5 мин.",base+"sankt-peterburg/noutbuki/test_5"),
+              (None,base+"sankt-peterburg/noutbuki/test_6"),
+              (None,base+"sankt-peterburg_oblast/noutbuki/test_7")])]
+    for city in ("СПб","Питер","Санкт-Петербург","sankt-peterburg"):
+        result=ranking.select(rows,dict(strict_city=city,limit=5))
+        assert [x["id"] for x in result["rows"]]==["4","5"]
+    assert ranking.select(rows,dict(strict_city="kazan"))["rows"]==[]

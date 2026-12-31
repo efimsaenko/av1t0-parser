@@ -21,7 +21,7 @@ import batches
 import ranking
 
 ROOT = Path(__file__).resolve().parent / "queue"
-VERSION = "4.1.0"
+VERSION = "4.1.1"
 ITEM = {"type": "string", "pattern": "^[0-9]{1,20}$"}
 DATE = {"type": "string", "format": "date"}
 
@@ -113,6 +113,10 @@ def validate(name, args):
         elif not isinstance(v, str) or not re.fullmatch(field.get("pattern", r"[^\x00-\x1f]{1,150}"), v) or not v.strip():
             raise ValueError(k)
     a = args.copy()
+    if "strict_city" in a:
+        a["strict_city"]=ranking.city_slug(a["strict_city"])
+        if a.get("raw"):
+            raise ValueError("raw несовместим со строгим фильтром")
     if name == "avito_search":
         city = a["city"].lower().strip()
         a["city"] = {"москва": "moskva", "санкт-петербург": "sankt-peterburg", "питер": "sankt-peterburg",
