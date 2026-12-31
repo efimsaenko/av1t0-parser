@@ -36,15 +36,23 @@ def install():
     except FileNotFoundError:
         pass
     if (SOURCE/"bridge.py") != bridge:
+        shutil.copyfile(SOURCE/'ranking.py', DEST/'ranking.py')
+        shutil.copyfile(SOURCE/'batches.py', DEST/'batches.py')
+        shutil.copyfile(SOURCE/'price_store.py', DEST/'price_store.py')
         shutil.copyfile(SOURCE/"bridge.py", bridge)
         shutil.copytree(SOURCE/"extension", DEST/"extension", dirs_exist_ok=True)
-    host.write_text('@echo off\nchcp 65001 >nul\n"' + sys.executable.replace("%","%%") +
+    interpreter = sys.executable
+    if (SOURCE/"runtime/python.exe").is_file() and Path(interpreter).resolve()==(SOURCE/"runtime/python.exe").resolve():
+        if SOURCE != DEST:
+            shutil.copytree(SOURCE/"runtime",DEST/"runtime",dirs_exist_ok=True)
+        interpreter = str(DEST/"runtime/python.exe")
+    host.write_text('@echo off\nchcp 65001 >nul\n"' + interpreter.replace("%","%%") +
                     '" -I -X utf8 "%~dp0bridge.py" --native\n', encoding="utf8")
     MANIFEST.write_text(json.dumps(dict(name=HOST, path=str(host), type="stdio",
         description="av1t0 local browser bridge", allowed_origins=[f"chrome-extension://{ext_id}/"])), encoding="utf8")
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, REG) as key:
         winreg.SetValueEx(key, "", 0, winreg.REG_SZ, str(MANIFEST))
-    subprocess.run([str(codex),"mcp","add","av1t0","--",sys.executable,"-I","-X","utf8",str(bridge)], check=True)
+    subprocess.run([str(codex),"mcp","add","av1t0","--",interpreter,"-I","-X","utf8",str(bridge)], check=True)
     print("Откройте chrome://extensions/ → Режим разработчика → Загрузить распакованное расширение.")
     print("В поле пути вставьте", DEST/"extension")
     print("Перезапустите Codex и откройте новый чат. Спросите «Проверь связь avito_status без поиска».")

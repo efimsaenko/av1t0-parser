@@ -11,3 +11,5 @@ av1t0-*.json
 logs/
 imports/
 exports/
+queue/
+dist/
